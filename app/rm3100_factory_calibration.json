@@ -1,0 +1,27 @@
+{
+  "sensor": "PNI RM3100 3-Axis Magneto-Inductive Geomagnetic Sensor",
+  "datasheetSource": "PNI Sensor Corporation Official RM3100 User Manual",
+  "version": "3.0-ultra-sensitive",
+  "factoryGainTable_LSB_per_uT": {
+    "CC50": 20.0,
+    "CC100": 38.0,
+    "CC200": 75.0,
+    "CC400": 150.0,
+    "CC800": 295.0
+  },
+  "profile": {
+    "id": "pni_ultra",
+    "name": "PNI Ultra-Sensitive (80 nT • CC400 • 6.7 nT/LSB)",
+    "cycleCount": 400,
+    "rateHz": 37,
+    "thresholdUT": 0.08,
+    "weakWatchUT": 0.035,
+    "cfarSigmaMult": 3.8,
+    "calRefDistM": 0.25,
+    "calRefDeltaBUT": 4.5,
+    "sweepSpeedMS": 0.30,
+    "sensorHeightM": 0.06,
+    "hardIron": [0.0, 0.0, 0.0],
+    "softIronScale": [1.0, 1.0, 1.0]
+  }
+}

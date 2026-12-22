@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAG-SENTINEL RM3100 — Offline Live Magnetometer Scanner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ==================== TOP COMMAND BAR (PURE LIVE HARDWARE) ==================== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">RM31</div>
+      <div>
+        <h1>MAG-SENTINEL RM3100</h1>
+        <div class="sub" id="connSubtitle">OFFLINE LIVE • PNI DATASHEET CALIBRATED • ULTRA-SENSITIVE</div>
+      </div>
+    </div>
+
+    <!-- 4-Step Live Pipeline -->
+    <div class="step-strip">
+      <div class="step-pill" id="stepUSB">1. USB</div>
+      <div class="step-pill" id="stepBIST">2. BIST</div>
+      <div class="step-pill done" id="stepCAL">3. CAL: PNI ULTRA</div>
+      <div class="step-pill" id="stepSCAN">4. LIVE SCAN</div>
+    </div>
+
+    <!-- One-Click Controls (Zero Demo Clutter) -->
+    <div class="top-actions">
+      <select id="topSoilSelect" class="sens-select" style="border-color:var(--amber);color:#fde68a;" title="Select Indian State / Regional Soil Magnetic Baseline">
+        <option value="auto_indoor" selected>SOIL: LAB / AUTO GUARD</option>
+        <option value="rajasthan_thar">RAJASTHAN: Thar Desert Sand (8 nT)</option>
+        <option value="punjab_gangetic">PUNJAB / UP: Alluvial Plains (18 nT)</option>
+        <option value="jk_ladakh_himalaya">J&amp;K / LADAKH: Mountain Scree (35 nT)</option>
+        <option value="south_red_gneiss">KA / TN / AP: Red Loam (42 nT)</option>
+        <option value="odisha_chhattisgarh_laterite">ODISHA / CG: Red Laterite (80 nT)</option>
+        <option value="kerala_coastal_placer">KERALA: Laterite &amp; Black Sand (120 nT)</option>
+        <option value="maharashtra_deccan">MAHARASHTRA / MP: Deccan Black (165 nT)</option>
+        <option value="coastal_saline">KUTCH / COAST: Saline Marsh (15 nT)</option>
+      </select>
+      <select id="topSensSelect" class="sens-select" title="PNI RM3100 Official Sensitivity & Human-Rejection Profile">
+        <option value="clean_field" selected>HUMAN GUARD: 250 nT (CC400)</option>
+        <option value="pni_ultra">MICRO PIN: 100 nT (CC400)</option>
+        <option value="pni_extreme">EXTREME: 60 nT (CC800)</option>
+        <option value="uxo_heavy">HEAVY UXO: 600 nT</option>
+      </select>
+      <button id="btnOneClickStart" class="btn btn-hero">▶ START LIVE SCAN</button>
+      <button id="btnStopScan" class="btn btn-stop hidden">■ PAUSE SCAN</button>
+      <button id="btnTare" class="btn btn-cyan">ZERO / TARE</button>
+      <button id="btnAudio" class="btn">AUDIO: OFF</button>
+      <button id="btnSettings" class="btn">⚙ SETTINGS</button>
+    </div>
+  </header>
+
+  <!-- ==================== HARDWARE ALERT BAR (SHOWN ONLY IF ERROR) ==================== -->
+  <section class="hw-alert" id="hwAlert">
+    <div class="msg" id="hwAlertMsg">
+      <strong>Waiting for RM3100 sensor...</strong> Click <b>RETRY SENSOR SCAN</b> or check USB port.
+    </div>
+    <button id="btnRetrySensor" class="btn btn-cyan">RETRY SENSOR SCAN</button>
+  </section>
+
+  <!-- ==================== BIG LIVE CLASSIFICATION BANNER ==================== -->
+  <section class="status-banner state-TN" id="statusBanner">
+    <div class="status-left">
+      <div class="quad-badge TN" id="quadBadge">TN • CLEAR</div>
+      <div>
+        <div class="status-headline" id="quadHeadline">TRUE NEGATIVE — CLEAR GROUND</div>
+        <div class="status-desc" id="quadReason">Click "▶ START LIVE SCAN" to connect ESP32, run BIST, auto-zero, and begin ultra-sensitive scanning.</div>
+      </div>
+    </div>
+    <div class="status-kpis">
+      <div class="kpi-item">
+        <div class="k">Anomaly |ΔB|</div>
+        <div class="v c-b" id="kpiDB">0.000 µT</div>
+      </div>
+      <div class="kpi-item">
+        <div class="k">NanoTesla</div>
+        <div class="v" id="kpiNT">0 nT</div>
+      </div>
+      <div class="kpi-item">
+        <div class="k">SNR / Conf</div>
+        <div class="v" id="kpiSNR">0.0 dB</div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ==================== RAW SENSOR READINGS (UNMODIFIED) + CALCULATIONS ==================== -->
+  <section class="raw-section" id="rawSection">
+    <div class="card raw-card">
+      <div class="card-hdr">
+        <h2>RAW RM3100 READINGS — UNMODIFIED SENSOR OUTPUT &amp; CALCULATIONS</h2>
+        <div class="raw-actions">
+          <span class="raw-hold-tag hidden" id="rawHoldTag">DISPLAY HELD</span>
+          <span class="raw-rec-info" id="rawRecInfo"></span>
+          <button id="btnRawHold" class="btn raw-btn">❚❚ HOLD DISPLAY</button>
+          <button id="btnRawRec" class="btn raw-btn">● RECORD RAW</button>
+          <button id="btnRawCSV" class="btn raw-btn">RAW CSV</button>
+          <button id="btnRawToggle" class="btn raw-btn">HIDE ▴</button>
+        </div>
+      </div>
+      <div class="card-body" id="rawBody">
+        <div class="raw-note" id="rawSourceNote">Waiting for data. Connect the ESP32 with <b>▶ START LIVE SCAN</b>.</div>
+
+        <div class="raw-grid">
+          <!-- LEFT: the raw numbers -->
+          <div>
+            <div class="raw-subtitle">1 · What the sensor sent (exact values)</div>
+            <table class="raw-table">
+              <thead>
+                <tr>
+                  <th>Axis</th>
+                  <th>Register bytes (hex)</th>
+                  <th>Raw counts<br><span class="th-sub">signed 24-bit</span></th>
+                  <th>Gain<br><span class="th-sub">LSB/µT</span></th>
+                  <th>Field (µT)<br><span class="th-sub">counts ÷ gain</span></th>
+                  <th>Field (nT)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="c-x axis">X</td><td class="mono" id="rawHex_x">—</td><td class="cnt c-x" id="rawCnt_x">—</td><td id="rawGain_x">—</td><td class="ut" id="rawUT_x">—</td><td id="rawNT_x">—</td></tr>
+                <tr><td class="c-y axis">Y</td><td class="mono" id="rawHex_y">—</td><td class="cnt c-y" id="rawCnt_y">—</td><td id="rawGain_y">—</td><td class="ut" id="rawUT_y">—</td><td id="rawNT_y">—</td></tr>
+                <tr><td class="c-z axis">Z</td><td class="mono" id="rawHex_z">—</td><td class="cnt c-z" id="rawCnt_z">—</td><td id="rawGain_z">—</td><td class="ut" id="rawUT_z">—</td><td id="rawNT_z">—</td></tr>
+              </tbody>
+            </table>
+            <div class="raw-calc-lines">
+              <div><span class="c-x">X:</span> <span id="rawCalc_x">—</span></div>
+              <div><span class="c-y">Y:</span> <span id="rawCalc_y">—</span></div>
+              <div><span class="c-z">Z:</span> <span id="rawCalc_z">—</span></div>
+            </div>
+            <div class="raw-meta" id="rawFrameInfo">Frames: 0</div>
+            <div class="raw-meta" id="rawIntegrity"></div>
+            <div class="raw-subtitle">Last serial line from the ESP32 (verbatim)</div>
+            <pre class="raw-line" id="rawLine">(nothing received yet)</pre>
+          </div>
+
+          <!-- RIGHT: calculations + Earth-field check -->
+          <div>
+            <div class="raw-subtitle">2 · Calculations from the raw field</div>
+            <div class="calc-list">
+              <div class="calc-row"><div class="calc-k c-t">Total |B|</div><div class="calc-v" id="calcTotal">—</div></div>
+              <div class="calc-row"><div class="calc-k">Horizontal H<br><span class="th-sub">sensor X-Y plane</span></div><div class="calc-v" id="calcH">—</div></div>
+              <div class="calc-row"><div class="calc-k">Dip angle</div><div class="calc-v" id="calcIncl">—</div></div>
+              <div class="calc-row"><div class="calc-k">XY direction</div><div class="calc-v" id="calcAz">—</div></div>
+              <div class="calc-row"><div class="calc-k">Resolution</div><div class="calc-v" id="calcRes">—</div></div>
+            </div>
+
+            <div class="raw-subtitle">3 · Expected Earth field here vs measured</div>
+            <div class="ref-box">
+              <div class="ref-site">IGRF-14 model • IIIT Hyderabad (17.4455°N, 78.3489°E) • 20 Dec 2026</div>
+              <div class="ref-grid">
+                <div><span class="k">Total F</span><span class="v" id="refF">—</span></div>
+                <div><span class="k">Horizontal H</span><span class="v" id="refH">—</span></div>
+                <div><span class="k">Vertical Z</span><span class="v" id="refZ">—</span></div>
+                <div><span class="k">Inclination</span><span class="v" id="refI">—</span></div>
+                <div><span class="k">Declination</span><span class="v" id="refD">—</span></div>
+                <div><span class="k">Measured |B|</span><span class="v c-t" id="refMeas">—</span></div>
+              </div>
+              <div class="ref-diff">Measured − expected: <span id="refDiff">—</span></div>
+              <div class="ref-bar"><span class="ref-zone"></span><span class="ref-marker" id="refMarker"></span></div>
+              <div class="ref-scale"><span>−25 %</span><span>green band = within ±5 %</span><span>+25 %</span></div>
+              <div class="ref-verdict" id="refVerdict">—</div>
+              <div class="dim small">|B| doesn't depend on how the sensor is turned, so it should read about 43.4 µT anywhere in a magnetically clean spot, whatever the orientation.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="raw-grid raw-grid-lower">
+          <div>
+            <div class="raw-subtitle">4 · Noise &amp; stability of the raw counts
+              <select id="selRawN" class="raw-select">
+                <option value="50">last 50</option>
+                <option value="250" selected>last 250</option>
+                <option value="1000">last 1000</option>
+                <option value="2000">last 2000</option>
+              </select>
+            </div>
+            <table class="raw-table compact">
+              <thead><tr><th>Axis</th><th>N</th><th>Mean (counts)</th><th>σ (counts)</th><th>σ (nT)</th><th>Min</th><th>Max</th><th>Range</th><th>Mean (µT)</th></tr></thead>
+              <tbody id="rawStatsBody"></tbody>
+            </table>
+          </div>
+          <div>
+            <div class="raw-subtitle">5 · What the rest of the app does to the reading <span class="nocase">(µT)</span></div>
+            <table class="raw-table compact">
+              <thead><tr><th>Stage</th><th>X</th><th>Y</th><th>Z</th><th>|vector|</th><th>Meaning</th></tr></thead>
+              <tbody id="rawPipeBody"></tbody>
+            </table>
+            <div class="raw-meta" id="rawIronInfo"></div>
+            <button id="btnResetIron" class="btn raw-btn" style="margin-top:6px;">CLEAR SAVED 3D CALIBRATION</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN 2-COLUMN WORKSPACE ==================== -->
+  <main class="main-grid">
+
+    <!-- ========== LEFT COLUMN: BIG LIVE WAVEFORMS + ALL-READINGS GRAPH + PROFILE ========== -->
+    <div class="stack">
+      <!-- Primary Huge Live Waveforms Card -->
+      <div class="card">
+        <div class="card-hdr">
+          <h2>LIVE MAGNETOMETER WAVEFORMS (MICRO-DETAIL AUTO-ZOOM)</h2>
+          <span style="font-family:var(--font-mono);font-size:14px;color:var(--text-sec);" id="hwBadge">PNI CC:400 (6.7 nT/LSB) • 0 Hz</span>
+        </div>
+        <div class="card-body">
+          <!-- Big Numeric Live Strip (3 decimals = 1 nT detail!) -->
+          <div class="axis-strip">
+            <div class="axis-box">
+              <div class="lbl">|ΔB| Intensity</div>
+              <div class="num c-b" id="valDB">0.000</div>
+              <div class="sub" id="valDBnT">0 nT</div>
+            </div>
+            <div class="axis-box">
+              <div class="lbl">ΔBx Change</div>
+              <div class="num c-x" id="valDX">0.000</div>
+              <div class="sub" id="rawX">Raw: — µT</div>
+            </div>
+            <div class="axis-box">
+              <div class="lbl">ΔBy Change</div>
+              <div class="num c-y" id="valDY">0.000</div>
+              <div class="sub" id="rawY">Raw: — µT</div>
+            </div>
+            <div class="axis-box">
+              <div class="lbl">ΔBz Change</div>
+              <div class="num c-z" id="valDZ">0.000</div>
+              <div class="sub" id="rawZ">Raw: — µT</div>
+            </div>
+            <div class="axis-box">
+              <div class="lbl">Total |B|</div>
+              <div class="num c-t" id="valTotal">0.00</div>
+              <div class="sub" id="valBist">BIST: WAIT • 0Hz</div>
+            </div>
+          </div>
+
+          <!-- GIANT LIVE WAVEFORM BRACKET -->
+          <div class="waveform-box">
+            <canvas id="scopeCanvas" width="940" height="350"></canvas>
+          </div>
+
+          <div class="legend-row">
+            <div class="legend-items">
+              <span class="c-b">━━ |ΔB| Intensity</span>
+              <span class="c-x">━━ ΔBx</span>
+              <span class="c-y">━━ ΔBy</span>
+              <span class="c-z">━━ ΔBz</span>
+              <span style="color:#f43f5e;">- - Threshold</span>
+            </div>
+            <span id="noiseTag">Noise: 12 nT • Thr: 80 nT</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lower Split: Dynamic All-Readings Mini Graph + Subsurface/Heatmap -->
+      <div class="lower-visuals">
+        <!-- Small Live Graph of ALL Readings Changing Dynamically -->
+        <div class="card">
+          <div class="card-hdr">
+            <h2>LIVE ALL-READINGS GRAPH</h2>
+            <span style="font-family:var(--font-mono);font-size:12px;color:var(--green);">REAL-TIME BARS</span>
+          </div>
+          <div class="card-body">
+            <div class="waveform-box">
+              <canvas id="barsCanvas" width="460" height="245"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabbed Subsurface Depth & 2D Sweep Map -->
+        <div class="card">
+          <div class="card-hdr">
+            <div class="tab-group">
+              <button class="tab-btn active" id="tabProfile">DISTANCE VIEW</button>
+              <button class="tab-btn" id="tabHeatmap">2D SWEEP MAP</button>
+            </div>
+            <button id="btnClearMap" class="btn" style="padding:5px 10px;font-size:12px;">CLEAR</button>
+          </div>
+          <div class="card-body">
+            <div class="waveform-box" id="wrapProfile">
+              <canvas id="profileCanvas" width="520" height="245"></canvas>
+            </div>
+            <div class="waveform-box hidden" id="wrapHeatmap">
+              <canvas id="heatmapCanvas" width="520" height="245"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== RIGHT COLUMN: PREDICTIONS + TP/TN/FP/FN + CORNER GUIDE ========== -->
+    <div class="stack">
+      <!-- Physics-based target estimate (replaces the old size/shape/metal guesses) -->
+      <div class="card">
+        <div class="card-hdr">
+          <h2>TARGET ESTIMATE (PHYSICS-BASED)</h2>
+          <span style="font-family:var(--font-mono);font-size:13px;color:var(--amber);" id="estStatusTag">STANDBY</span>
+        </div>
+        <div class="card-body">
+          <div class="pred-grid">
+            <div class="pred-tile">
+              <div class="lbl">Measured anomaly |ΔB|</div>
+              <div class="big" id="estDB">-- µT</div>
+              <div class="detail mono-detail" id="estVec">ΔBx -- • ΔBy -- • ΔBz --</div>
+              <div class="detail" id="estRange">Sensor range: ±800 µT per axis</div>
+            </div>
+
+            <div class="pred-tile">
+              <div class="lbl">Distance <span class="nocase">(calibrated object only)</span></div>
+              <div class="big" id="estDist">-- cm</div>
+              <div class="detail" id="estDistDetail">Calibrate with the object first (below).</div>
+            </div>
+
+            <div class="pred-tile full">
+              <div class="lbl">1 · Calibrate distance with a known object</div>
+              <div class="detail" style="margin-bottom:8px;">ZERO/TARE with the object far away (&gt; 1 m). Then hold the <b>same</b> object still at a measured distance, enter it, and press CALIBRATE.</div>
+              <div class="est-row">
+                <input type="number" id="inpEstCalDist" value="10" min="1" max="200" step="0.5" />
+                <span class="unit">cm</span>
+                <button id="btnEstCal" class="btn btn-cyan">CALIBRATE WITH THIS OBJECT</button>
+                <button id="btnEstCalClear" class="btn">CLEAR</button>
+              </div>
+              <div class="detail mono-detail" id="estCalInfo">Not calibrated.</div>
+            </div>
+
+            <div class="pred-tile full">
+              <div class="lbl">2 · Magnetic moment <span class="nocase">(needs the distance)</span></div>
+              <div class="est-row">
+                <span class="detail">Distance to object:</span>
+                <input type="number" id="inpEstKnownDist" placeholder="auto" min="0.5" max="500" step="0.5" />
+                <span class="unit">cm</span>
+              </div>
+              <div class="big green" id="estMoment">-- A·m²</div>
+              <div class="detail mono-detail" id="estMomentDetail">m = ΔB · r³ ÷ (1e-7 · k), k = 1 (side-on) … 2 (end-on)</div>
+            </div>
+
+            <div class="pred-tile full est-limits">
+              <div class="lbl">Why no size, mass, shape or metal type?</div>
+              <div class="detail">One magnetometer measures the field at one point only. A small strong magnet close by and a large weak steel object far away can give exactly the same reading, so size, mass, shape and material can't be worked out from it. Getting depth and moment without calibration needs a scan over known positions (a grid), and material needs other sensors (EMI/GPR). The dipole formulas above only hold when the distance is at least ~3× the object's size.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Confusion Matrix (TP / TN / FP / FN) -->
+      <div class="card">
+        <div class="card-hdr">
+          <h2>DETECTION MATRIX (TP / TN / FP / FN)</h2>
+          <div style="display:flex;gap:7px;">
+            <button id="btnExportCSV" class="btn" style="padding:5px 10px;font-size:12px;">CSV</button>
+            <button id="btnResetCM" class="btn" style="padding:5px 10px;font-size:12px;">RESET</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="cm-grid">
+            <div class="cm-box tp"><div class="lbl">TRUE POSITIVE (TP)</div><div class="val" id="cmTP">0</div></div>
+            <div class="cm-box tn"><div class="lbl">TRUE NEGATIVE (TN)</div><div class="val" id="cmTN">0</div></div>
+            <div class="cm-box fp"><div class="lbl">FALSE POSITIVE (FP)</div><div class="val" id="cmFP">0</div></div>
+            <div class="cm-box fn"><div class="lbl">FALSE NEGATIVE (FN)</div><div class="val" id="cmFN">0</div></div>
+          </div>
+
+          <div class="cm-metrics">
+            <div class="cm-m"><div class="k">ACCURACY</div><div class="v" id="statAcc">--%</div></div>
+            <div class="cm-m"><div class="k">PRECISION</div><div class="v" id="statPrec">--%</div></div>
+            <div class="cm-m"><div class="k">RECALL (Pd)</div><div class="v" id="statRec">--%</div></div>
+          </div>
+
+          <div class="btn-row">
+            <button id="btnVerifyMetal" class="btn btn-green">✓ METAL PRESENT</button>
+            <button id="btnVerifyClear" class="btn btn-red">✕ NO METAL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPACT CORNER READINGS GUIDE (WHAT EACH READING TELLS YOU) -->
+      <aside class="guide-card">
+        <div class="guide-title">
+          <span>READINGS GUIDE (WHAT EACH MEANS)</span>
+          <span style="color:var(--amber);">STEEL / IRON / MAGNETS</span>
+        </div>
+        <ul class="guide-list">
+          <li><span class="guide-key c-x">Raw X / Y / Z</span><span>Untouched 24-bit counts from each coil; counts ÷ gain = µT (see RAW panel).</span></li>
+          <li><span class="guide-key c-t">Total |B| (µT)</span><span>Combined 3D field strength (~40–75 µT ambient).</span></li>
+          <li><span class="guide-key c-z">ΔBx / ΔBy / ΔBz</span><span>Change from the zeroed baseline, per axis.</span></li>
+          <li><span class="guide-key c-b">|ΔB| (nT / µT)</span><span><b>Anomaly strength</b> (1 µT = 1000 nT). Higher = closer <i>or</i> more magnetic; one reading can't tell which.</span></li>
+          <li><span class="guide-key" style="color:#6ee7b7;">TP / TN / FP / FN</span><span>True/False Positive &amp; Negative detection accuracy log.</span></li>
+          <li><span class="guide-key" style="color:var(--cyan);">CC 400 / 800</span><span>PNI sensitivity: 6.7 nT or 3.4 nT micro-step detail.</span></li>
+        </ul>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ==================== COLLAPSIBLE CALIBRATION & HARDWARE DRAWER ==================== -->
+  <section class="drawer" id="settingsDrawer">
+    <div class="card">
+      <div class="card-hdr">
+        <h2>⚙ PNI RM3100 CALIBRATION, SENSITIVITY &amp; SERIAL CONSOLE</h2>
+        <button id="btnCloseSettings" class="btn" style="padding:6px 14px;">CLOSE ✕</button>
+      </div>
+      <div class="card-body">
+        <div class="settings-grid">
+          <!-- Calibration Profiles & Files -->
+          <div>
+            <div class="field">
+              <label>PNI Official Sensitivity &amp; Human-Rejection Preset</label>
+              <select id="selCalPreset">
+                <option value="clean_field" selected>HUMAN/CLUTTER GUARD (250 nT • CC400)</option>
+                <option value="pni_ultra">MICRO PIN ULTRA (100 nT • CC400)</option>
+                <option value="pni_extreme">EXTREME DETAIL (60 nT • CC800)</option>
+                <option value="uxo_heavy">HEAVY UXO / AT MINE (600 nT • Soil Reject)</option>
+              </select>
+            </div>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <button id="btnSpinCal" class="btn btn-cyan">3D FIGURE-8 CALIBRATE (8s)</button>
+            </div>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <button id="btnImportCal" class="btn">IMPORT .JSON FILE</button>
+              <button id="btnExportCal" class="btn">SAVE .JSON FILE</button>
+              <input type="file" id="fileCalInput" accept=".json" class="hidden" />
+            </div>
+          </div>
+
+          <!-- Fine Hardware Controls -->
+          <div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label>Cycle Count (PNI Gain)</label>
+                <select id="selCC">
+                  <option value="100">CC 100 (26.3 nT/LSB)</option>
+                  <option value="200">CC 200 (13.3 nT/LSB)</option>
+                  <option value="400" selected>CC 400 (6.67 nT/LSB)</option>
+                  <option value="800">CC 800 (3.39 nT/LSB)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Sample Rate (Hz)</label>
+                <select id="selRate">
+                  <option value="18">18 Hz (Best CC800)</option>
+                  <option value="37" selected>37 Hz (Best CC400)</option>
+                  <option value="75">75 Hz (Fast CC200)</option>
+                  <option value="150">150 Hz (Max)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label>Alert Threshold (µT)</label>
+                <input type="number" id="inpThresh" value="0.08" step="0.01" min="0.02" max="20" />
+              </div>
+              <div class="field">
+                <label>USB Baud Rate</label>
+                <select id="baudSelect">
+                  <option value="115200" selected>115200</option>
+                  <option value="230400">230400</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-top:6px;">
+              <button id="btnBistOnly" class="btn">RUN BIST CHECK</button>
+              <button id="btnDisconnectUSB" class="btn btn-red">DISCONNECT USB</button>
+            </div>
+          </div>
+
+          <!-- Hardware Serial Log -->
+          <div>
+            <div class="field">
+              <label>Live ESP32 / RM3100 Hardware Serial Console</label>
+              <div class="console-box" id="hwConsole">[SYS] MAG-SENTINEL RM3100 v3.2 (raw readings panel)
+[CAL] PNI Official Datasheet Profile Loaded: CC=400 (150 LSB/uT, 6.67 nT/LSB, Thr=80 nT).
+[TIP] Click "▶ START LIVE SCAN" to begin continuous ultra-sensitive waveforms!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="reference_field.js"></script>
+  <script src="soil_database.js"></script>
+  <script src="calibration.js"></script>
+  <script src="physics.js"></script>
+  <script src="target_estimate.js"></script>
+  <script src="raw_panel.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

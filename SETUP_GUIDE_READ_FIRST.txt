@@ -1,0 +1,182 @@
+================================================================================
+   MAG-SENTINEL RM3100 (v3.2) — OFFLINE PC WORKSTATION & ESP32 SETUP GUIDE
+   Sensor : PNI RM3100 Geomagnetism / Magneto-Inductive Sensor (8-Pin Module)
+   MCU    : ESP32 (USB Serial @ 115200 baud)
+================================================================================
+
+================================================================================
+0. NEW IN v3.2 — RAW READINGS PANEL  (RE-UPLOAD THE ESP32 FIRMWARE!)
+================================================================================
+- The firmware up to v3.1 never sent the sensor's raw values: it divided them
+  by the gain and median-filtered them on the ESP32, and the app then applied
+  hard/soft-iron correction before showing "Raw". v3.2 fixes that.
+- Upload firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino (v3.2) once.
+  Each packet now also carries the untouched sensor output:
+    hex = the 9 measurement register bytes exactly as read
+    rx, ry, rz = those bytes as signed 24-bit counts   g = gain (LSB/uT)
+- The cyan "RAW RM3100 READINGS" panel at the top of the app shows:
+    1. register bytes, raw counts, gain, and counts / gain = uT (and nT)
+    2. |B|, horizontal H, dip angle, XY direction, with every number shown
+    3. the expected Earth field at IIIT Hyderabad (IGRF-14, 20 Dec 2026):
+       F = 43.426 uT, H = 39.445 uT, Z = 18.165 uT down, I = 24.73 deg,
+       D = -0.45 deg, and how far your measured |B| is from it
+    4. noise statistics of the raw counts (mean, sigma, min, max)
+    5. what the rest of the app does to the reading, stage by stage
+- Raw values are never changed for display. A built-in check decodes the hex
+  bytes in the browser and confirms they equal the counts the ESP32 sent.
+- HOLD DISPLAY freezes the panel so you can copy numbers. RECORD RAW + RAW CSV
+  saves every frame (bytes, counts, gain, computed uT, verbatim serial line).
+- The two diagnostic sketches also print "(raw: x, y, z) gain: 75.00" now, and
+  the app reads those text lines too, so the RAW panel works with them.
+- Quick sanity check: hold the sensor away from laptops/steel; |B| should be
+  ~43.4 uT (within 5%) in ANY orientation. Rotating it should change X/Y/Z
+  but not |B|. If |B| changes a lot as you rotate, something magnetic is
+  attached to or near the sensor.
+- TARGET PREDICTIONS REPLACED: the old "distance / diameter / mass / shape /
+  metal type" numbers were not physics (e.g. distance used dB^-0.24 against a
+  made-up reference, and metal type was just bands of |dB|). One magnetometer
+  cannot tell a small strong magnet nearby from a big weak object far away.
+  The "TARGET ESTIMATE (PHYSICS-BASED)" card now shows only:
+    * |dB| and its X/Y/Z components (measured)
+    * distance, ONLY after you calibrate with the SAME object at a known
+      distance:  r = r_cal x cuberoot(dB_cal / dB)
+      (about +/-10 % if held the same way, x/÷ 1.26 if the object turns)
+    * magnetic moment range when the distance is known:
+      m = dB x r^3 / (1e-7 x k), k = 1 (side-on) .. 2 (end-on)
+    * a SATURATED warning when any axis reaches the +/-800 uT sensor limit
+  Dipole formulas need distance >= ~3x the object's size; a phone at 0 cm is
+  far too close for them (its magnets are spread across the phone).
+
+- If a "3D FIGURE-8" calibration was saved earlier, it changes stage 3 of the
+  pipeline table; CLEAR SAVED 3D CALIBRATION removes it.
+
+1. WHAT IS INSIDE THIS ZIP FOLDER?
+--------------------------------------------------------------------------------
+- LAUNCH_OFFLINE_APP.bat
+    -> DOUBLE-CLICK THIS to launch the 100% offline PC software!
+       (Works on ANY Windows 10/11 PC — even if Python is NOT installed!)
+
+- app/
+    -> Complete offline tactical PC interface (waveforms, dynamic all-readings
+       bar graph, subsurface depth/shape profile, 2D sweep map, TP/TN/FP/FN
+       detection matrix, PNI official calibration, and Indian state soil data).
+
+- firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino
+    -> MAIN ESP32 CODE TO UPLOAD for the offline PC app! (v3.2 streams raw counts)
+       (Auto-detects both I2C and SPI wiring automatically — zero extra Arduino
+       libraries required!)
+
+- firmware/rm3100_serial_test/rm3100_serial_test.ino
+    -> Optional standalone test code ONLY for checking raw X/Y/Z readings in
+       Arduino IDE Serial Monitor. (Re-upload esp32_rm3100_tactical.ino before
+       using the PC app!)
+
+- server_fallback.ps1
+    -> Built-in Windows local web server used automatically if Python isn't on
+       the PC. Do not delete.
+
+
+================================================================================
+2. PNI RM3100 PINOUT & ESP32 CONNECTIONS (16 x 15.7 mm, 8-Pin Module)
+================================================================================
+Hold the green RM3100 PCB with COMPONENTS FACING UP, the 8 SOLDER PADS ON THE
+RIGHT EDGE, and the TALL UPRIGHT BLACK COIL AT TOP-LEFT:
+  * Top pad (Pin 1)    = Round pad (CS / SA0)
+  * Bottom pad (Pin 8) = SQUARE pad (I2C / SPI)
+
+WARNING:
+  - STRICTLY 3.3V ONLY! NEVER connect RM3100 to 5V or VIN (5V burns the chip!).
+  - Pin pitch is 2.0 mm — solder wires cleanly to the pads for reliable contact.
+  - Keep RM3100 25-40 cm away from ESP32 / laptop / phones during scanning.
+
+The main firmware (esp32_rm3100_tactical.ino) AUTO-DETECTS BOTH WIRING MODES
+below automatically:
+
+OPTION A — I2C WIRING (Simplest & Recommended for Clone ESP32 Boards):
+  RM3100 Pin 1 (CS / SA0)    --->  ESP32 GND
+  RM3100 Pin 2 (MOSI / SDA)  --->  ESP32 GPIO 21 (D21)
+  RM3100 Pin 3 (MISO / SA1)  --->  ESP32 GND
+  RM3100 Pin 4 (SCK / SCL)   --->  ESP32 GPIO 22 (D22)
+  RM3100 Pin 5 (3.3V)        --->  ESP32 3V3   (3.3V ONLY!)
+  RM3100 Pin 6 (GND)         --->  ESP32 GND
+  RM3100 Pin 7 (DRDY)        --->  ESP32 GPIO 4  (D4)
+  RM3100 Pin 8 (I2C / SPI)   --->  ESP32 3V3   (HIGH = I2C Mode)
+
+OPTION B — SPI WIRING (Also Auto-Detected Automatically):
+  RM3100 Pin 1 (CS / SA0)    --->  ESP32 GPIO 5  (D5)
+  RM3100 Pin 2 (MOSI / SDA)  --->  ESP32 GPIO 23 (D23)
+  RM3100 Pin 3 (MISO / SA1)  --->  ESP32 GPIO 19 (D19)
+  RM3100 Pin 4 (SCK / SCL)   --->  ESP32 GPIO 18 (D18)
+  RM3100 Pin 5 (3.3V)        --->  ESP32 3V3   (3.3V ONLY!)
+  RM3100 Pin 6 (GND)         --->  ESP32 GND
+  RM3100 Pin 7 (DRDY)        --->  ESP32 GPIO 4  (D4)
+  RM3100 Pin 8 (I2C / SPI)   --->  ESP32 GND   (LOW = SPI Mode)
+
+
+================================================================================
+3. STEP-BY-STEP SETUP ON YOUR FRIEND'S PC
+================================================================================
+
+CASE 1: YOUR ESP32 ALREADY HAS "esp32_rm3100_tactical.ino" UPLOADED
+-------------------------------------------------------------------
+You do NOT even need Arduino IDE on your friend's PC!
+  Step 1: Extract this entire ZIP file to any folder (e.g., Desktop).
+  Step 2: Plug the ESP32 into your friend's PC using a data USB cable.
+          (Note: If Windows doesn't show a COM port in Device Manager, install
+          the standard CP210x or CH340 USB-to-UART driver for your ESP32.)
+  Step 3: Double-click "LAUNCH_OFFLINE_APP.bat".
+          - A black server window will open — KEEP IT OPEN while using the app.
+          - Google Chrome or Microsoft Edge will open http://127.0.0.1:8080.
+  Step 4: Click the big green "START LIVE SCAN" button at the top-right.
+  Step 5: Select the ESP32 COM port in the popup and click "Connect".
+  Step 6: Wait ~2 seconds for:
+            1. USB -> 2. BIST (X/Y/Z) -> 3. CAL + ZERO -> 4. LIVE SCAN
+          Continuous live waveforms, bar graphs, and metal predictions will
+          start immediately!
+
+
+CASE 2: UPLOADING THE ESP32 CODE ON YOUR FRIEND'S PC (IF NEEDED)
+----------------------------------------------------------------
+  Step 1: Install Arduino IDE (v2.x) and add the "esp32 by Espressif Systems"
+          board package in Boards Manager.
+  Step 2: Open:
+          firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino
+  Step 3: Select Board: "ESP32 Dev Module" and select your ESP32 COM Port.
+  Step 4: Click Upload and wait for "Done uploading".
+  Step 5: IMPORTANT — CLOSE Arduino Serial Monitor completely!
+          (Only one program can use the COM port at a time.)
+  Step 6: Double-click "LAUNCH_OFFLINE_APP.bat" and click "START LIVE SCAN".
+
+
+================================================================================
+4. HOW TO USE THE APP FEATURES
+================================================================================
+- ZERO / TARE:
+    Hold the RM3100 away from metal/laptops, keep it level, and click
+    "ZERO / TARE" to lock the local ambient baseline to 0.000 uT.
+- REGION / SOIL DROPDOWN:
+    Select Indian state soil baselines (Rajasthan Desert, Punjab/UP Alluvial,
+    J&K Mountain, Odisha Red Laterite, Maharashtra Deccan Black Soil, etc.) to
+    automatically tune soil-clutter rejection!
+- SENSITIVITY DROPDOWN:
+    - HUMAN GUARD (250 nT, CC400): Best default — ignores humans/wood/plastic.
+    - MICRO PIN (100 nT, CC400)  : High sensitivity for small pins/screws.
+    - EXTREME (60 nT, CC800)     : Maximum 3.39 nT/LSB detail.
+    - HEAVY UXO (600 nT, CC400)  : Large steel casings only.
+- TP / TN / FP / FN LOGGING:
+    Click "METAL PRESENT" or "NO METAL" during tests to build the live
+    Confusion Matrix (Accuracy, Precision, Recall) and click "CSV" to export.
+
+
+================================================================================
+5. QUICK TROUBLESHOOTING
+================================================================================
+- "Web Serial not supported":
+    Make sure you open http://127.0.0.1:8080 in Google Chrome or Microsoft Edge
+    (Firefox does not support Web Serial USB).
+- "Failed to open SerialPort" / No COM port busy:
+    Close Arduino IDE Serial Monitor or any other tab connected to the ESP32.
+- "No JSON data from ESP32":
+    Make sure "esp32_rm3100_tactical.ino" v3.2 is
+    uploaded to the ESP32, then press the EN/RST button on the ESP32 once.
+================================================================================
