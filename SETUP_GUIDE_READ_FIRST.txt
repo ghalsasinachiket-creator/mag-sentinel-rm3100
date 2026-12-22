@@ -134,6 +134,15 @@
     -> Built-in Windows local web server used automatically if Python isn't on
        the PC. Do not delete.
 
+- LAUNCH_OFFLINE_APP.sh            (Ubuntu / Linux)
+    -> Same as the .bat: serves app/ on http://127.0.0.1:8080 and opens Chrome.
+
+- tools/esp32.sh                   (Ubuntu / Linux)
+    -> Installs arduino-cli + ESP32 core, compiles, uploads, serial monitor.
+
+- .vscode/tasks.json
+    -> The same actions as VS Code tasks (Terminal -> Run Task...).
+
 
 ================================================================================
 2. PNI RM3100 PINOUT & ESP32 CONNECTIONS (16 x 15.7 mm, 8-Pin Module)
@@ -199,7 +208,9 @@ You do NOT even need Arduino IDE on your friend's PC!
 CASE 2: UPLOADING THE ESP32 CODE ON YOUR FRIEND'S PC (IF NEEDED)
 ----------------------------------------------------------------
   Step 1: Install Arduino IDE (v2.x) and add the "esp32 by Espressif Systems"
-          board package in Boards Manager.
+          board package in Boards Manager. In the version box pick 2.0.17
+          (the version this firmware is tested with; the newest 3.x/4.x
+          versions are not tested yet).
   Step 2: Open:
           firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino
   Step 3: Select Board: "ESP32 Dev Module" and select your ESP32 COM Port.
@@ -207,6 +218,36 @@ CASE 2: UPLOADING THE ESP32 CODE ON YOUR FRIEND'S PC (IF NEEDED)
   Step 5: IMPORTANT — CLOSE Arduino Serial Monitor completely!
           (Only one program can use the COM port at a time.)
   Step 6: Double-click "LAUNCH_OFFLINE_APP.bat" and click "START LIVE SCAN".
+
+
+CASE 3: UBUNTU / LINUX (TESTED ON UBUNTU 22.04)
+-----------------------------------------------
+  One time:
+    1. Install Google Chrome (Firefox has no Web Serial; the snap Chromium
+       often cannot see serial ports):
+         wget -P ~/Downloads https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+         sudo apt install ~/Downloads/google-chrome-stable_current_amd64.deb
+    2. Serial-port permission (log out and back in afterwards):
+         sudo usermod -aG dialout $USER
+    3. ESP32 board with a CH340 USB chip? Ubuntu 22.04's brltty grabs it and
+       the port vanishes. Unless you use a braille display:
+         sudo apt remove brltty
+    4. Firmware tools (arduino-cli + ESP32 core 2.0.17, a few hundred MB):
+         tools/esp32.sh setup
+
+  Every time (from the project folder, e.g. in VS Code's terminal):
+    code .                          open the project in VS Code
+    tools/esp32.sh upload           compile + upload the firmware
+                                    (auto-picks the port; or: upload /dev/ttyUSB0)
+    tools/esp32.sh monitor          optional: watch the raw serial lines
+                                    (Ctrl+C before connecting the app)
+    ./LAUNCH_OFFLINE_APP.sh         start the app server + open Chrome
+  Then click "START LIVE SCAN" and pick the ttyUSB0 / ttyACM0 port.
+
+  In VS Code the same actions are tasks: Terminal -> Run Task... ->
+    "App: launch workstation", "Firmware: compile + upload to ESP32",
+    "Firmware: serial monitor", "Firmware: one-time setup" ...
+  Ctrl+Shift+B compiles the firmware.
 
 
 ================================================================================

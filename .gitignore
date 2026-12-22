@@ -1,0 +1,8 @@
+# arduino-cli's install script defaults to ./bin
+/bin/
+# build output / editor & OS clutter
+build/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

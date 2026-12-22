@@ -1,0 +1,68 @@
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "port",
+      "type": "promptString",
+      "description": "ESP32 serial port (auto = the only /dev/ttyUSB* or /dev/ttyACM* plugged in)",
+      "default": "auto"
+    },
+    {
+      "id": "sketch",
+      "type": "pickString",
+      "description": "Which firmware?",
+      "options": [
+        "esp32_rm3100_tactical",
+        "rm3100_serial_test",
+        "rm3100_hnguy_verified"
+      ],
+      "default": "esp32_rm3100_tactical"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "App: launch workstation (server + Chrome)",
+      "detail": "Serves app/ on http://127.0.0.1:8080 and opens Chrome. Ctrl+C in the terminal stops it.",
+      "type": "shell",
+      "command": "./LAUNCH_OFFLINE_APP.sh",
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always", "focus": true }
+    },
+    {
+      "label": "Firmware: compile",
+      "detail": "Compile a firmware sketch with arduino-cli (no upload).",
+      "type": "shell",
+      "command": "tools/esp32.sh compile ${input:sketch}",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Firmware: compile + upload to ESP32",
+      "detail": "Close the app's USB connection and any serial monitor first.",
+      "type": "shell",
+      "command": "tools/esp32.sh upload ${input:port} ${input:sketch}",
+      "problemMatcher": []
+    },
+    {
+      "label": "Firmware: serial monitor (115200)",
+      "detail": "Shows the raw JSON/text the ESP32 sends. Ctrl+C to quit before connecting the app.",
+      "type": "shell",
+      "command": "tools/esp32.sh monitor ${input:port}",
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "focus": true }
+    },
+    {
+      "label": "Firmware: list serial ports",
+      "type": "shell",
+      "command": "tools/esp32.sh ports",
+      "problemMatcher": []
+    },
+    {
+      "label": "Firmware: one-time setup (arduino-cli + ESP32 core 2.0.17)",
+      "detail": "Downloads arduino-cli and the ESP32 Arduino core (a few hundred MB, needs internet once).",
+      "type": "shell",
+      "command": "tools/esp32.sh setup",
+      "problemMatcher": []
+    }
+  ]
+}

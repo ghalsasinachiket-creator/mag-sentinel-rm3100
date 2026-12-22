@@ -51,7 +51,7 @@ Two RM3100s share one ESP32. S1 is wired exactly as in the table above. S2 share
 
 ## 2. Flashing the ESP32 Firmware
 
-1. Open `firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino` in **Arduino IDE** (v2.x) or **PlatformIO**.
+1. Open `firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino` in **Arduino IDE** (v2.x) or **PlatformIO**. In Boards Manager install **esp32 by Espressif Systems, version 2.0.17** (the version this firmware is built and tested with).
 2. Select your ESP32 board (e.g., **ESP32 Dev Module**) and the USB COM port.
 3. No external RM3100 library is required — the firmware drives the PNI MagI2C registers directly (`REVID=0x22`, `BIST`, `CCX/CCY/CCZ`, single measurements via `POLL=0x70`, 24-bit signed decoding).
 4. Click **Upload**.
@@ -67,6 +67,22 @@ Two RM3100s share one ESP32. S1 is wired exactly as in the table above. S2 share
 5. Hold the sensors in clean air/clear ground and click **`ZERO / TARE`** to lock the ambient geomagnetic baseline of each sensor.
 
 ---
+
+### Ubuntu / Linux
+
+The `.bat` launcher is Windows-only. On Ubuntu (tested on 22.04), from the project folder:
+
+| Step | Command |
+| :--- | :--- |
+| One time: firmware tools (arduino-cli + ESP32 core 2.0.17) | `tools/esp32.sh setup` |
+| Compile + upload the firmware (port auto-detected) | `tools/esp32.sh upload` (or `tools/esp32.sh upload /dev/ttyUSB0`) |
+| Watch the raw serial output (quit with Ctrl+C before using the app) | `tools/esp32.sh monitor` |
+| Start the app server and open Chrome | `./LAUNCH_OFFLINE_APP.sh` |
+
+- Use **Google Chrome** (`.deb` from google.com). Firefox has no Web Serial, and the snap Chromium often cannot see serial ports.
+- Your user must be in the `dialout` group (`sudo usermod -aG dialout $USER`, then log in again).
+- ESP32 boards with a **CH340** USB chip: Ubuntu 22.04's `brltty` grabs the port. Remove it (`sudo apt remove brltty`) unless you use a braille display.
+- In **VS Code** (`code .`), the same actions are under **Terminal → Run Task…**; **Ctrl+Shift+B** compiles the firmware.
 
 ## 4. Calibrating Distance, Size & Logging TP / TN / FP / FN
 
