@@ -1,8 +1,67 @@
 ================================================================================
-   MAG-SENTINEL RM3100 (v3.2) — OFFLINE PC WORKSTATION & ESP32 SETUP GUIDE
+   MAG-SENTINEL RM3100 (v4.0) — OFFLINE PC WORKSTATION & ESP32 SETUP GUIDE
    Sensor : PNI RM3100 Geomagnetism / Magneto-Inductive Sensor (8-Pin Module)
+            ONE or TWO sensors (side-by-side array) on ONE ESP32
    MCU    : ESP32 (USB Serial @ 115200 baud)
 ================================================================================
+
+================================================================================
+0A. NEW IN v4.0 — TWO-SENSOR ARRAY  (RE-UPLOAD THE ESP32 FIRMWARE!)
+================================================================================
+- Up to two RM3100 sensors, S1 and S2, mounted side by side on one rigid,
+  non-magnetic bar, both wired to the SAME ESP32. One sensor still works.
+- Upload firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino (v4.0).
+  The v4.0 app also still accepts v3.2 firmware and the diagnostic sketches
+  (single sensor), but the v3.2 app does NOT understand v4.0 firmware.
+
+- WIRING, SPI (shared bus — each sensor gets its own CS and DRDY):
+      RM3100 pin          S1 -> ESP32          S2 -> ESP32
+      1  CS / SA0         GPIO 5               GPIO 27
+      2  MOSI / SDA       GPIO 23   (shared)   GPIO 23
+      3  MISO / SA1       GPIO 19   (shared)   GPIO 19
+      4  SCK / SCL        GPIO 18   (shared)   GPIO 18
+      5  3.3V             3V3                  3V3
+      6  GND              GND                  GND
+      7  DRDY             GPIO 4               GPIO 26
+      8  I2C / SPI        GND                  GND
+
+- WIRING, I2C (shared SDA 21 / SCL 22 — pin 1 picks the address):
+      RM3100 pin          S1 -> ESP32          S2 -> ESP32
+      1  CS / SA0         GND   (addr 0x20)    3V3  (addr 0x21)
+      2  SDA              GPIO 21              GPIO 21
+      3  SA1              GND                  GND
+      4  SCL              GPIO 22              GPIO 22
+      5  3.3V             3V3                  3V3
+      6  GND              GND                  GND
+      7  DRDY             GPIO 4  (optional)   GPIO 26 (optional)
+      8  I2C / SPI        3V3                  3V3
+  (Both sensors must use the same bus type.)
+
+- MOUNTING: axes of S1 and S2 parallel (same side up, same direction),
+  10-25 cm apart, rigidly fixed to each other. Keep the ESP32 and battery
+  25-40 cm from BOTH sensors and about the same distance from each.
+  In SETTINGS, set which side S1 is on (looking forward) and the spacing.
+
+- HOW THE SENSORS ARE READ: the ESP32 starts a measurement on both sensors at
+  the same moment and sends both results in one line, so the two readings are
+  simultaneous. A sensor that does not answer within 150 ms is sent as null.
+
+- WHAT THE APP SHOWS:
+    * Array strip (above the waveforms): |dB| of S1 and S2, and SIGNAL SIDE
+      (LEFT / CENTRE / RIGHT: the side whose sensor reads >= 1.5x the other).
+    * The banner says METAL if EITHER sensor detects; it names the strongest
+      sensor, e.g. "[S2 • RIGHT] ... Only S2 detects it."
+    * Waveform selector: "S1 + S2 |dB|" or one sensor's X/Y/Z.
+    * RAW panel: S1 / S2 buttons, plus an "S1 vs S2 total field" check.
+      Away from metal the two totals should agree within ~1 %.
+    * SWEEP TRACKS: one track per sensor (left on top, right below).
+    * TARGET ESTIMATE: pick S1 or S2; each sensor has its own distance
+      calibration (calibrate with the distance from THAT sensor).
+    * 3D FIGURE-8 calibration fits each sensor separately.
+    * ZERO/TARE zeroes both sensors (done in the app, ~1 s; keep still).
+    * The ESP32 LED (GPIO 2) lights when the app reports METAL.
+- Phase 2 (planned): S1 - S2 gradient detection, which cancels tilt and the
+  Earth field; it needs a combined calibration of the two sensors.
 
 ================================================================================
 0. NEW IN v3.2 — RAW READINGS PANEL  (RE-UPLOAD THE ESP32 FIRMWARE!)
@@ -10,7 +69,7 @@
 - The firmware up to v3.1 never sent the sensor's raw values: it divided them
   by the gain and median-filtered them on the ESP32, and the app then applied
   hard/soft-iron correction before showing "Raw". v3.2 fixes that.
-- Upload firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino (v3.2) once.
+- (v3.2 notes, still valid for the RAW panel. Current firmware is v4.0.)
   Each packet now also carries the untouched sensor output:
     hex = the 9 measurement register bytes exactly as read
     rx, ry, rz = those bytes as signed 24-bit counts   g = gain (LSB/uT)
@@ -62,7 +121,7 @@
        detection matrix, PNI official calibration, and Indian state soil data).
 
 - firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino
-    -> MAIN ESP32 CODE TO UPLOAD for the offline PC app! (v3.2 streams raw counts)
+    -> MAIN ESP32 CODE TO UPLOAD for the offline PC app! (v4.0: 1 or 2 sensors)
        (Auto-detects both I2C and SPI wiring automatically — zero extra Arduino
        libraries required!)
 
@@ -132,7 +191,9 @@ You do NOT even need Arduino IDE on your friend's PC!
   Step 6: Wait ~2 seconds for:
             1. USB -> 2. BIST (X/Y/Z) -> 3. CAL + ZERO -> 4. LIVE SCAN
           Continuous live waveforms, bar graphs, and metal predictions will
-          start immediately!
+          start immediately! The console lists each sensor found
+          ("S1: REVID 0x22 BIST ✓ • S2: ..."). If only one is found, the app
+          runs in single-sensor mode — check the other sensor's CS/SA0 wire.
 
 
 CASE 2: UPLOADING THE ESP32 CODE ON YOUR FRIEND'S PC (IF NEEDED)
@@ -177,6 +238,6 @@ CASE 2: UPLOADING THE ESP32 CODE ON YOUR FRIEND'S PC (IF NEEDED)
 - "Failed to open SerialPort" / No COM port busy:
     Close Arduino IDE Serial Monitor or any other tab connected to the ESP32.
 - "No JSON data from ESP32":
-    Make sure "esp32_rm3100_tactical.ino" v3.2 is
+    Make sure "esp32_rm3100_tactical.ino" v4.0 is
     uploaded to the ESP32, then press the EN/RST button on the ESP32 once.
 ================================================================================

@@ -78,7 +78,12 @@ const RM3100_FACTORY_PROFILES = {
 };
 
 class CalibrationManager {
-  constructor() {
+  /**
+   * @param {string} storageKey localStorage key. Each sensor of an array keeps its own
+   *   hard/soft-iron calibration, so each gets its own key (S1 keeps the v3.x key).
+   */
+  constructor(storageKey = "rm3100_cal_v31") {
+    this.storageKey = storageKey;
     this.activeProfile = { ...RM3100_FACTORY_PROFILES.clean_field };
     this.hardIron = [0, 0, 0];
     this.softIronScale = [1, 1, 1];
@@ -92,9 +97,8 @@ class CalibrationManager {
 
   applyPreset(id, engine) {
     const p = RM3100_FACTORY_PROFILES[id] || RM3100_FACTORY_PROFILES.clean_field;
-    this.activeProfile = { ...p };
-    this.hardIron = [...p.hardIron];
-    this.softIronScale = [...p.softIronScale];
+    // A sensitivity preset only changes thresholds: keep this sensor's saved 3D (iron) calibration.
+    this.activeProfile = { ...p, hardIron: [...this.hardIron], softIronScale: [...this.softIronScale] };
     this.syncToEngine(engine);
     this.saveCustom();
     return this.activeProfile;
@@ -168,12 +172,12 @@ class CalibrationManager {
   }
 
   saveCustom() {
-    try { localStorage.setItem("rm3100_cal_v31", JSON.stringify(this.activeProfile)); } catch (_) {}
+    try { localStorage.setItem(this.storageKey, JSON.stringify(this.activeProfile)); } catch (_) {}
   }
 
   loadSavedCustom() {
     try {
-      const raw = localStorage.getItem("rm3100_cal_v31");
+      const raw = localStorage.getItem(this.storageKey);
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed.thresholdUT === "number") {

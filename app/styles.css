@@ -493,3 +493,34 @@ html, body {
 .mono-detail { font-family: var(--font-mono); font-size: 12.5px; }
 .est-limits { border-style: dashed; }
 .est-limits .detail { font-size: 13px; line-height: 1.5; }
+
+/* ==================== v4.0 SENSOR ARRAY ==================== */
+.hdr-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mini-select {
+  background: var(--bg-inset); color: var(--text); border: 1px solid var(--border-hi);
+  border-radius: 6px; padding: 4px 8px; font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+}
+.array-strip { display: grid; grid-template-columns: 1fr 0.8fr 1fr; gap: 10px; margin-bottom: 12px; }
+.array-strip.single { display: none; }
+.array-box, .array-mid {
+  background: var(--bg-inset); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+  font-family: var(--font-mono);
+}
+.array-mid { text-align: center; border-style: dashed; }
+.array-box .lbl, .array-mid .lbl { font-size: 12px; font-weight: 700; color: var(--text-sec); }
+.array-box .num, .array-mid .num { font-size: 22px; font-weight: 800; color: var(--text); }
+.array-box .sub, .array-mid .sub { font-size: 12px; color: var(--text-dim); }
+.array-box.off { opacity: 0.55; }
+.array-box.q-TP      { border-color: var(--red);    box-shadow: 0 0 12px rgba(239,68,68,0.35); }
+.array-box.q-FN_RISK { border-color: var(--amber); }
+.array-box.q-FP_RISK { border-color: var(--violet); }
+.array-box.q-TN      { border-color: var(--green); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.sw-s1 { background: #fbbf24; }
+.sw-s2 { background: #22d3ee; }
+.raw-actions .tab-group .tab-btn { padding: 5px 12px; }
+.array-check { margin-top: 10px; }
+.array-check .ok { color: #6ee7b7; }
+.array-check .warn { color: #fde68a; }
+.array-check .bad { color: #fca5a5; }
+@media (max-width: 760px) { .array-strip { grid-template-columns: 1fr; } }

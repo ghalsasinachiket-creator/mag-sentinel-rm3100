@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MAG-SENTINEL RM3100 — Offline Live Magnetometer Scanner</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>MAG-SENTINEL RM3100 — Offline Live Magnetometer Array Scanner</title>
+  <link rel="stylesheet" href="styles.css?v=4.0" />
 </head>
 <body>
 
@@ -14,7 +14,7 @@
       <div class="brand-icon">RM31</div>
       <div>
         <h1>MAG-SENTINEL RM3100</h1>
-        <div class="sub" id="connSubtitle">OFFLINE LIVE • PNI DATASHEET CALIBRATED • ULTRA-SENSITIVE</div>
+        <div class="sub" id="connSubtitle">OFFLINE LIVE • 1–2 SENSOR ARRAY • PNI DATASHEET CALIBRATED</div>
       </div>
     </div>
 
@@ -93,6 +93,10 @@
       <div class="card-hdr">
         <h2>RAW RM3100 READINGS — UNMODIFIED SENSOR OUTPUT &amp; CALCULATIONS</h2>
         <div class="raw-actions">
+          <div class="tab-group hidden" id="rawSensorTabs" title="Which sensor the RAW panel shows">
+            <button class="tab-btn active" id="btnRawS1">S1</button>
+            <button class="tab-btn" id="btnRawS2">S2</button>
+          </div>
           <span class="raw-hold-tag hidden" id="rawHoldTag">DISPLAY HELD</span>
           <span class="raw-rec-info" id="rawRecInfo"></span>
           <button id="btnRawHold" class="btn raw-btn">❚❚ HOLD DISPLAY</button>
@@ -164,6 +168,7 @@
               <div class="ref-verdict" id="refVerdict">—</div>
               <div class="dim small">|B| doesn't depend on how the sensor is turned, so it should read about 43.4 µT anywhere in a magnetically clean spot, whatever the orientation.</div>
             </div>
+            <div class="raw-meta array-check" id="rawArrayCheck"></div>
           </div>
         </div>
 
@@ -205,13 +210,39 @@
       <div class="card">
         <div class="card-hdr">
           <h2>LIVE MAGNETOMETER WAVEFORMS (MICRO-DETAIL AUTO-ZOOM)</h2>
-          <span style="font-family:var(--font-mono);font-size:14px;color:var(--text-sec);" id="hwBadge">PNI CC:400 (6.7 nT/LSB) • 0 Hz</span>
+          <div class="hdr-right">
+            <select id="selScopeView" class="mini-select" title="What the waveform and numbers below show">
+              <option value="both" selected>S1 + S2 |ΔB|</option>
+              <option value="0">S1 X / Y / Z</option>
+              <option value="1">S2 X / Y / Z</option>
+            </select>
+            <span style="font-family:var(--font-mono);font-size:14px;color:var(--text-sec);" id="hwBadge">PNI CC:400 (6.7 nT/LSB) • 0 Hz</span>
+          </div>
         </div>
         <div class="card-body">
+          <!-- Sensor array strip: one box per sensor + which side the signal is on -->
+          <div class="array-strip single" id="arrayStrip">
+            <div class="array-box off" id="arrBox0">
+              <div class="lbl"><span class="sw sw-s1"></span>S1 • <span id="arrSide0">LEFT</span></div>
+              <div class="num" id="arrDB0">—</div>
+              <div class="sub" id="arrSub0">waiting...</div>
+            </div>
+            <div class="array-mid">
+              <div class="lbl">SIGNAL SIDE</div>
+              <div class="num" id="arrSide">—</div>
+              <div class="sub" id="arrTrig">—</div>
+            </div>
+            <div class="array-box off" id="arrBox1">
+              <div class="lbl"><span class="sw sw-s2"></span>S2 • <span id="arrSide1">RIGHT</span></div>
+              <div class="num" id="arrDB1">—</div>
+              <div class="sub" id="arrSub1">waiting...</div>
+            </div>
+          </div>
+
           <!-- Big Numeric Live Strip (3 decimals = 1 nT detail!) -->
           <div class="axis-strip">
             <div class="axis-box">
-              <div class="lbl">|ΔB| Intensity</div>
+              <div class="lbl">|ΔB| Intensity <span id="lblAxisSrc"></span></div>
               <div class="num c-b" id="valDB">0.000</div>
               <div class="sub" id="valDBnT">0 nT</div>
             </div>
@@ -243,11 +274,8 @@
           </div>
 
           <div class="legend-row">
-            <div class="legend-items">
+            <div class="legend-items" id="legendItems">
               <span class="c-b">━━ |ΔB| Intensity</span>
-              <span class="c-x">━━ ΔBx</span>
-              <span class="c-y">━━ ΔBy</span>
-              <span class="c-z">━━ ΔBz</span>
               <span style="color:#f43f5e;">- - Threshold</span>
             </div>
             <span id="noiseTag">Noise: 12 nT • Thr: 80 nT</span>
@@ -275,7 +303,7 @@
           <div class="card-hdr">
             <div class="tab-group">
               <button class="tab-btn active" id="tabProfile">DISTANCE VIEW</button>
-              <button class="tab-btn" id="tabHeatmap">2D SWEEP MAP</button>
+              <button class="tab-btn" id="tabHeatmap">SWEEP TRACKS</button>
             </div>
             <button id="btnClearMap" class="btn" style="padding:5px 10px;font-size:12px;">CLEAR</button>
           </div>
@@ -297,7 +325,13 @@
       <div class="card">
         <div class="card-hdr">
           <h2>TARGET ESTIMATE (PHYSICS-BASED)</h2>
-          <span style="font-family:var(--font-mono);font-size:13px;color:var(--amber);" id="estStatusTag">STANDBY</span>
+          <div class="hdr-right">
+            <select id="selEstSensor" class="mini-select" title="Sensor used for this card (each sensor has its own distance calibration)">
+              <option value="0" selected>S1</option>
+              <option value="1">S2</option>
+            </select>
+            <span style="font-family:var(--font-mono);font-size:13px;color:var(--amber);" id="estStatusTag">STANDBY</span>
+          </div>
         </div>
         <div class="card-body">
           <div class="pred-grid">
@@ -316,7 +350,7 @@
 
             <div class="pred-tile full">
               <div class="lbl">1 · Calibrate distance with a known object</div>
-              <div class="detail" style="margin-bottom:8px;">ZERO/TARE with the object far away (&gt; 1 m). Then hold the <b>same</b> object still at a measured distance, enter it, and press CALIBRATE.</div>
+              <div class="detail" style="margin-bottom:8px;">ZERO/TARE with the object far away (&gt; 1 m). Then hold the <b>same</b> object still at a measured distance <b>from the sensor picked above</b>, enter it, and press CALIBRATE.</div>
               <div class="est-row">
                 <input type="number" id="inpEstCalDist" value="10" min="1" max="200" step="0.5" />
                 <span class="unit">cm</span>
@@ -386,6 +420,7 @@
           <li><span class="guide-key c-t">Total |B| (µT)</span><span>Combined 3D field strength (~40–75 µT ambient).</span></li>
           <li><span class="guide-key c-z">ΔBx / ΔBy / ΔBz</span><span>Change from the zeroed baseline, per axis.</span></li>
           <li><span class="guide-key c-b">|ΔB| (nT / µT)</span><span><b>Anomaly strength</b> (1 µT = 1000 nT). Higher = closer <i>or</i> more magnetic; one reading can't tell which.</span></li>
+          <li><span class="guide-key" style="color:#22d3ee;">S1 / S2</span><span>Two sensors side by side. METAL if either detects; the stronger one tells you the side (needs ×1.5 difference).</span></li>
           <li><span class="guide-key" style="color:#6ee7b7;">TP / TN / FP / FN</span><span>True/False Positive &amp; Negative detection accuracy log.</span></li>
           <li><span class="guide-key" style="color:var(--cyan);">CC 400 / 800</span><span>PNI sensitivity: 6.7 nT or 3.4 nT micro-step detail.</span></li>
         </ul>
@@ -438,10 +473,10 @@
               <div class="field">
                 <label>Sample Rate (Hz)</label>
                 <select id="selRate">
-                  <option value="18">18 Hz (Best CC800)</option>
-                  <option value="37" selected>37 Hz (Best CC400)</option>
-                  <option value="75">75 Hz (Fast CC200)</option>
-                  <option value="150">150 Hz (Max)</option>
+                  <option value="10">10 Hz</option>
+                  <option value="16">16 Hz (CC800 default)</option>
+                  <option value="25" selected>25 Hz (CC400 default)</option>
+                  <option value="35">35 Hz (max, CC ≤ 400)</option>
                 </select>
               </div>
             </div>
@@ -460,6 +495,20 @@
               </div>
             </div>
 
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="field">
+                <label>Array layout (looking forward)</label>
+                <select id="selS1Side">
+                  <option value="LEFT" selected>S1 LEFT • S2 RIGHT</option>
+                  <option value="RIGHT">S1 RIGHT • S2 LEFT</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Sensor spacing (cm, centre to centre)</label>
+                <input type="number" id="inpSpacing" value="20" step="0.5" min="2" max="200" />
+              </div>
+            </div>
+
             <div class="btn-row" style="margin-top:6px;">
               <button id="btnBistOnly" class="btn">RUN BIST CHECK</button>
               <button id="btnDisconnectUSB" class="btn btn-red">DISCONNECT USB</button>
@@ -470,8 +519,8 @@
           <div>
             <div class="field">
               <label>Live ESP32 / RM3100 Hardware Serial Console</label>
-              <div class="console-box" id="hwConsole">[SYS] MAG-SENTINEL RM3100 v3.2 (raw readings panel)
-[CAL] PNI Official Datasheet Profile Loaded: CC=400 (150 LSB/uT, 6.67 nT/LSB, Thr=80 nT).
+              <div class="console-box" id="hwConsole">[SYS] MAG-SENTINEL RM3100 v4.0 (1–2 sensor array)
+[CAL] PNI datasheet gain: CC=400 → 150 LSB/uT (6.67 nT/LSB).
 [TIP] Click "▶ START LIVE SCAN" to begin continuous ultra-sensitive waveforms!</div>
             </div>
           </div>
@@ -480,12 +529,12 @@
     </div>
   </section>
 
-  <script src="reference_field.js"></script>
-  <script src="soil_database.js"></script>
-  <script src="calibration.js"></script>
-  <script src="physics.js"></script>
-  <script src="target_estimate.js"></script>
-  <script src="raw_panel.js"></script>
-  <script src="app.js"></script>
+  <script src="reference_field.js?v=4.0"></script>
+  <script src="soil_database.js?v=4.0"></script>
+  <script src="calibration.js?v=4.0"></script>
+  <script src="physics.js?v=4.0"></script>
+  <script src="target_estimate.js?v=4.0"></script>
+  <script src="raw_panel.js?v=4.0"></script>
+  <script src="app.js?v=4.0"></script>
 </body>
 </html>

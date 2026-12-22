@@ -1,5 +1,6 @@
 /**
- * MAG-SENTINEL RM3100 v3.1 — Continuous Real-Time Dipole Inversion & Human/Clutter Rejection Engine
+ * MAG-SENTINEL RM3100 v4.0 — Per-sensor anomaly & detection engine
+ * (one instance per sensor in an array; DetectionLog below covers the whole array)
  * Features:
  *  - Auto-Tracking Anti-Drift Baseline: rejects human body, hand vibration, thermal drift & room noise
  *  - 4-Frame Persistence Gate: rejects transient EMI / bump false positives
@@ -41,10 +42,6 @@ class MagnetometerPhysicsEngine {
     this.prevDB = 0;
     this.prevVec = { dx: 0, dy: 0, dz: 0 };
     this.smoothTarget = { distCm: null, diamCm: null, areaCm2: null, massG: null };
-
-    // Ground-Truth Confusion Matrix (TP, TN, FP, FN)
-    this.confusion = { tp: 0, tn: 0, fp: 0, fn: 0 };
-    this.verificationLog = [];
 
     this.latest = this.createEmptyOutput();
   }
@@ -368,39 +365,59 @@ class MagnetometerPhysicsEngine {
     // estimates (calibrated distance, moment range) are in target_estimate.js.
     return this.createEmptyOutput().target;
   }
+}
 
-  recordGroundTruth(actualMetalPresent, note = "") {
-    const predictedPositive = this.latest.classification.detected;
-    let outcome = "TN";
+/**
+ * Ground-truth log (TP / TN / FP / FN) for the whole sensor array.
+ * The user clicks "metal present" / "no metal"; the prediction is the array's
+ * decision at that moment (any sensor detecting = METAL).
+ */
+class DetectionLog {
+  constructor() {
+    this.confusion = { tp: 0, tn: 0, fp: 0, fn: 0 };
+    this.entries = [];
+  }
+
+  /**
+   * @param {boolean} predictedPositive  array decision at the moment of the click
+   * @param {boolean} actualMetalPresent ground truth from the user
+   * @param {object}  snap { dBuT, snrDB, triggeredBy, perSensor:[{label,dBuT}], estDistCm, momentRange }
+   */
+  record(predictedPositive, actualMetalPresent, snap, note = "") {
+    let outcome;
     if (predictedPositive && actualMetalPresent) { this.confusion.tp++; outcome = "TP"; }
     else if (!predictedPositive && !actualMetalPresent) { this.confusion.tn++; outcome = "TN"; }
     else if (predictedPositive && !actualMetalPresent) { this.confusion.fp++; outcome = "FP"; }
     else { this.confusion.fn++; outcome = "FN"; }
 
+    const per = (snap && snap.perSensor) || [];
+    const dbOf = (label) => { const p = per.find((x) => x.label === label); return p ? Number(p.dBuT.toFixed(3)) : "-"; };
     const entry = {
-      id: this.verificationLog.length + 1,
+      id: this.entries.length + 1,
       time: new Date().toLocaleTimeString(),
-      dBuT: Number(this.latest.anomaly.dB.toFixed(3)),
-      snrDB: Number(this.latest.signal.snrDB.toFixed(1)),
+      dBuT: snap ? Number(snap.dBuT.toFixed(3)) : 0,
+      snrDB: snap ? Number(snap.snrDB.toFixed(1)) : 0,
+      s1dBuT: dbOf("S1"),
+      s2dBuT: dbOf("S2"),
+      triggeredBy: (snap && snap.triggeredBy) || "-",
       predicted: predictedPositive ? "METAL" : "CLEAR",
       groundTruth: actualMetalPresent ? "METAL" : "CLEAR",
       outcome,
-      estDistCm: (this.latest.estimate && this.latest.estimate.distance) ? Number(this.latest.estimate.distance.cm.toFixed(1)) : "-",
-      momentRange: (this.latest.estimate && this.latest.estimate.moment)
-        ? `${this.latest.estimate.moment.lo.toExponential(2)}-${this.latest.estimate.moment.hi.toExponential(2)}` : "-",
+      estDistCm: snap && Number.isFinite(snap.estDistCm) ? Number(snap.estDistCm.toFixed(1)) : "-",
+      momentRange: (snap && snap.momentRange) || "-",
       note
     };
-    this.verificationLog.unshift(entry);
-    if (this.verificationLog.length > 200) this.verificationLog.pop();
+    this.entries.unshift(entry);
+    if (this.entries.length > 200) this.entries.pop();
     return entry;
   }
 
-  resetConfusionMatrix() {
+  reset() {
     this.confusion = { tp: 0, tn: 0, fp: 0, fn: 0 };
-    this.verificationLog = [];
+    this.entries = [];
   }
 
-  getConfusionMetrics() {
+  metrics() {
     const { tp, tn, fp, fn } = this.confusion;
     const total = tp + tn + fp + fn;
     const accuracy = total > 0 ? (tp + tn) / total : 0;
@@ -414,12 +431,15 @@ class MagnetometerPhysicsEngine {
   }
 
   exportCSV() {
-    const headers = ["ID", "Time", "dB_uT", "SNR_dB", "Predicted", "GroundTruth", "Outcome", "CalibratedDist_cm", "Moment_range_Am2", "Note"];
-    const rows = this.verificationLog.map(r =>
-      [r.id, r.time, r.dBuT, r.snrDB, r.predicted, r.groundTruth, r.outcome, r.estDistCm, r.momentRange, `"${r.note}"`].join(",")
+    const headers = ["ID", "Time", "dB_uT", "SNR_dB", "S1_dB_uT", "S2_dB_uT", "TriggeredBy", "Predicted", "GroundTruth",
+      "Outcome", "CalibratedDist_cm", "Moment_range_Am2", "Note"];
+    const rows = this.entries.map((r) =>
+      [r.id, r.time, r.dBuT, r.snrDB, r.s1dBuT, r.s2dBuT, r.triggeredBy, r.predicted, r.groundTruth, r.outcome,
+        r.estDistCm, r.momentRange, `"${r.note}"`].join(",")
     );
     return [headers.join(","), ...rows].join("\n");
   }
 }
 
+window.DetectionLog = DetectionLog;
 window.MagnetometerPhysicsEngine = MagnetometerPhysicsEngine;

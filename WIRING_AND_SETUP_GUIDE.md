@@ -18,10 +18,29 @@ Hold the green PCB face-up with the **8 solder pads on the right edge**, the **t
 | **7** | `DRDY` (Data Ready) | **GPIO 4** | **GPIO 4** |
 | **8 (Bottom)** | `I2C / SPI` (`I2CEN`) | **GND** *(LOW selects SPI)* | **3V3** *(HIGH selects I²C)* |
 
+### Two-Sensor Array (v4.0)
+
+Two RM3100s share one ESP32. S1 is wired exactly as in the table above. S2 shares every bus line and gets its own select and data-ready pins:
+
+| RM3100 pin | **SPI**: S1 → ESP32 | **SPI**: S2 → ESP32 | **I²C**: S1 → ESP32 | **I²C**: S2 → ESP32 |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 `CS / SA0` | GPIO 5 | **GPIO 27** | GND (addr `0x20`) | **3V3** (addr `0x21`) |
+| 2 `MOSI / SDA` | GPIO 23 | GPIO 23 (shared) | GPIO 21 | GPIO 21 (shared) |
+| 3 `MISO / SA1` | GPIO 19 | GPIO 19 (shared) | GND | GND |
+| 4 `SCK / SCL` | GPIO 18 | GPIO 18 (shared) | GPIO 22 | GPIO 22 (shared) |
+| 5 `3.3V` | 3V3 | 3V3 | 3V3 | 3V3 |
+| 6 `GND` | GND | GND | GND | GND |
+| 7 `DRDY` | GPIO 4 | **GPIO 26** | GPIO 4 (optional) | GPIO 26 (optional) |
+| 8 `I2C / SPI` | GND | GND | 3V3 | 3V3 |
+
+- Both sensors must use the same bus type. The firmware finds them automatically and works with either one alone.
+- Mount them on one rigid non-magnetic bar, **axes parallel**, 10–25 cm apart. Set the side and spacing in the app's SETTINGS.
+- The ESP32 triggers both sensors at the same moment (single-measurement mode) and sends both results in one JSON line: `{"t":..,"n":..,"cc":400,"g":150.00,"s":[{"rx":..,"ry":..,"rz":..,"hex":".."}, {...}]}`.
+
 ### Why SPI Mode Is Recommended for Landmine / UXO Detection
 - **Immune to I²C bus lockups** from EMI/vibration in field sweeps.
-- **1 MHz clock** for clean, zero-jitter burst reads of all 9 measurement bytes (`MX`, `MY`, `MZ`).
-- If you prefer **I²C Mode**, simply change `#define RM3100_USE_SPI 1` to `#define RM3100_USE_SPI 0` at the top of `esp32_rm3100_tactical.ino`.
+- Clean burst reads of all 9 measurement bytes (`MX`, `MY`, `MZ`) with software SPI (~80 kHz).
+- **I²C Mode** needs no code change: the firmware tries SPI first, then I²C, and uses whichever answers.
 
 ### Critical Mechanical Best Practices for High Sensitivity
 1. **Keep the RM3100 away from the ESP32 & Battery:** ESP32 RF shields, Li-Po battery tabs, and steel screws are ferromagnetic and will saturate/bias your magnetometer. Mount the RM3100 at the end of a **non-magnetic boom** (PVC, fiberglass, carbon-free wood, or 3D-printed PLA with **nylon screws**) at least **25–40 cm away** from the ESP32 and battery.
@@ -34,7 +53,7 @@ Hold the green PCB face-up with the **8 solder pads on the right edge**, the **t
 
 1. Open `firmware/esp32_rm3100_tactical/esp32_rm3100_tactical.ino` in **Arduino IDE** (v2.x) or **PlatformIO**.
 2. Select your ESP32 board (e.g., **ESP32 Dev Module**) and the USB COM port.
-3. No external RM3100 library is required — the firmware drives the PNI MagI2C registers directly (`REVID=0x22`, `BIST`, `CCX/CCY/CCZ`, `TMRC`, `CMM=0x79`, 24-bit signed decoding).
+3. No external RM3100 library is required — the firmware drives the PNI MagI2C registers directly (`REVID=0x22`, `BIST`, `CCX/CCY/CCZ`, single measurements via `POLL=0x70`, 24-bit signed decoding).
 4. Click **Upload**.
 
 ---
@@ -43,10 +62,9 @@ Hold the green PCB face-up with the **8 solder pads on the right edge**, the **t
 
 1. Plug your ESP32 into your PC via USB.
 2. Double-click **`LAUNCH_OFFLINE_APP.bat`** (uses built-in Python `http.server` on `127.0.0.1:8080` — zero internet and zero extra packages required).
-3. In **Google Chrome** or **Microsoft Edge**, click **`CONNECT ESP32 USB`**, pick your ESP32 COM port, and click Connect.
-4. Click **`BIST TEST`** to confirm all 3 coils (`X✓ Y✓ Z✓`) pass PNI's Built-In Self-Test.
-5. Hold the sensor in clean air/clear ground and click **`TARE / ZERO`** to lock the ambient geomagnetic baseline.
-6. *(No hardware attached yet?)* Click **`OFFLINE SIMULATOR`** to test the live 3D dipole engine, subsurface geometry profile, metal classifier, and TP/TN/FP/FN benchmark immediately!
+3. In **Google Chrome** or **Microsoft Edge**, click **`▶ START LIVE SCAN`**, pick your ESP32 COM port, and click Connect.
+4. The step bar shows the Built-In Self-Test per sensor (`2. BIST S1✓ S2✓`). **`RUN BIST CHECK`** in SETTINGS repeats it.
+5. Hold the sensors in clean air/clear ground and click **`ZERO / TARE`** to lock the ambient geomagnetic baseline of each sensor.
 
 ---
 
